@@ -13,7 +13,7 @@ final class Gateway extends \WC_Payment_Gateway
         $this->id = 'paysum';
         $this->method_title = 'PaySum';
         $this->method_description = 'Send customers to PaySum to pay for their order.';
-        $this->supports = ['products'];
+        $this->supports = ['products', 'refunds'];
         $this->form_fields = [
             'enabled' => ['title' => 'Enable PaySum', 'type' => 'checkbox', 'default' => 'no'],
             'title' => ['title' => 'Title', 'type' => 'text', 'default' => 'Pay with PaySum'],
@@ -31,7 +31,7 @@ final class Gateway extends \WC_Payment_Gateway
         return parent::is_available() && $this->get_option('api_key') && $this->get_option('webhook_secret');
     }
 
-    private function request(string $method, string $id = '', array $body = []): array
+    private function request(string $method, string $id = '', array $body = [], int $expected = 0): array
     {
         $args = [
             'method' => $method, 'timeout' => 15, 'redirection' => 0,
@@ -41,12 +41,17 @@ final class Gateway extends \WC_Payment_Gateway
             $args['body'] = wp_json_encode($body);
         }
         $result = wp_remote_request(Checkout::ENDPOINT . ($id === '' ? '' : '/' . $id), $args);
-        if (is_wp_error($result) || wp_remote_retrieve_response_code($result) !== ($method === 'POST' ? 201 : 200)) {
-            throw new \RuntimeException('PaySum did not accept the request.');
+        if (is_wp_error($result)) {
+            throw new \RuntimeException('Paysum did not accept the request.');
         }
         $data = json_decode(wp_remote_retrieve_body($result), true);
+        if (wp_remote_retrieve_response_code($result) !== ($expected ?: ($method === 'POST' ? 201 : 200))) {
+            $message = $expected && is_array($data) && is_string($data['message'] ?? null)
+                ? sanitize_text_field($data['message']) : 'Paysum did not accept the request.';
+            throw new \RuntimeException($message);
+        }
         if (!is_array($data)) {
-            throw new \RuntimeException('PaySum returned an invalid response.');
+            throw new \RuntimeException('Paysum returned an invalid response.');
         }
         return $data;
     }
@@ -119,6 +124,50 @@ final class Gateway extends \WC_Payment_Gateway
         } catch (\RuntimeException $e) {
             wc_add_notice('PaySum could not open checkout. Check the payment status before trying again.', 'error');
             return ['result' => 'failure'];
+        }
+    }
+
+    public function process_refund($order_id, $amount = null, $reason = '')
+    {
+        try {
+            return $this->locked((int) $order_id, function () use ($order_id, $amount) {
+                $order = wc_get_order($order_id);
+                $id = $order ? $order->get_transaction_id() : '';
+                if (!$order || $order->get_payment_method() !== $this->id || !Checkout::sessionId($id)) {
+                    throw new \RuntimeException('This order has no completed Paysum checkout.');
+                }
+                $previous = 0.0;
+                foreach ($order->get_refunds() as $refund) {
+                    if ($refund->get_refunded_payment()) {
+                        $previous += (float) $refund->get_amount();
+                    }
+                }
+                $amount = $amount ?? ((float) $order->get_total() - $previous);
+                if (!is_numeric($amount) || !is_finite((float) $amount) || (float) $amount <= 0) {
+                    throw new \RuntimeException('Enter a positive refund amount.');
+                }
+                $currency = $order->get_currency();
+                $digits = $currency === 'JPY' ? 0 : 2;
+                foreach ([$previous, (float) $amount] as $value) {
+                    if (abs(round($value, $digits) - $value) > 0.0000001) {
+                        throw new \RuntimeException('Check the amount and decimal places for the order currency.');
+                    }
+                }
+                $result = $this->request('POST', $id . '/refund', [
+                    'amount' => number_format((float) $amount, 2, '.', ''),
+                    'previous_amount' => number_format($previous, 2, '.', ''),
+                    'currency' => $currency,
+                    'client_reference_id' => 'woo:' . $order->get_id(),
+                ], 200);
+                if (($result['status'] ?? '') !== 'succeeded' || ($result['currency'] ?? '') !== $currency
+                    || !is_numeric($result['amount'] ?? null) || abs((float) $result['amount'] - (float) $amount) > 0.0000001
+                    || !is_string($result['id'] ?? null) || !preg_match('/^re_[A-Za-z0-9]+$/D', $result['id'])) {
+                    throw new \RuntimeException('Paysum could not confirm the Stripe refund. Check Stripe before retrying.');
+                }
+                return true;
+            });
+        } catch (\RuntimeException $error) {
+            return new \WP_Error('paysum_refund_failed', $error->getMessage());
         }
     }
 

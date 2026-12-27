@@ -6,6 +6,12 @@ Send WooCommerce orders to PaySum hosted checkout. WooCommerce verifies the paym
 2. In **WooCommerce → Settings → Payments → PaySum**, enter the PaySum API key and webhook signing secret.
 3. Run a test order and confirm the webhook updates it before accepting live orders.
 
+## Refund a Stripe payment
+
+Version 0.2.0 adds full and partial refunds for supported Stripe checkout sessions. Enable the **Checkout** and **Checkout refunds** permissions on the store API key. Open a paid order, choose **Refund**, enter the amount and choose **Refund via PaySum**.
+
+If a refund is pending or the response is unclear, check the original charge in Stripe before retrying. Reconcile any difference between Stripe and WooCommerce first. For other providers or unsupported currencies, refund through the provider and record the result manually in WooCommerce.
+
 ## A buyer returned but the order is pending
 
 Find the same session in Paysum and WooCommerce. The gateway checks the session status, order reference, currency and total. A changed order total can prevent a match. Review the [original payment](https://help.paysum.io/help/orders) before asking a buyer to try again.

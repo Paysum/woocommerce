@@ -2,7 +2,7 @@
 /*
 Plugin Name: PaySum for WooCommerce
 Description: Accept payments through PaySum hosted checkout.
-Version: 0.1.0
+Version: 0.2.0
 Requires PHP: 7.4
 Requires Plugins: woocommerce
 Author: PaySum
