@@ -11,18 +11,18 @@ final class Gateway extends \WC_Payment_Gateway
     public function __construct()
     {
         $this->id = 'paysum';
-        $this->method_title = 'PaySum';
-        $this->method_description = 'Send customers to PaySum to pay for their order.';
+        $this->method_title = 'Paysum';
+        $this->method_description = 'Send customers to Paysum to pay for their order.';
         $this->supports = ['products', 'refunds'];
         $this->form_fields = [
-            'enabled' => ['title' => 'Enable PaySum', 'type' => 'checkbox', 'default' => 'no'],
-            'title' => ['title' => 'Title', 'type' => 'text', 'default' => 'Pay with PaySum'],
+            'enabled' => ['title' => 'Enable Paysum', 'type' => 'checkbox', 'default' => 'no'],
+            'title' => ['title' => 'Title', 'type' => 'text', 'default' => 'Pay with Paysum'],
             'api_key' => ['title' => 'Store API key', 'type' => 'password'],
             'webhook_secret' => ['title' => 'Webhook signing secret', 'type' => 'password'],
         ];
         $this->init_settings();
         $this->enabled = $this->get_option('enabled', 'no');
-        $this->title = $this->get_option('title', 'Pay with PaySum');
+        $this->title = $this->get_option('title', 'Pay with Paysum');
         add_action('woocommerce_update_options_payment_gateways_paysum', [$this, 'process_admin_options']);
     }
 
@@ -112,7 +112,7 @@ final class Gateway extends \WC_Payment_Gateway
                 $id = $session['id'] ?? '';
                 if (!Checkout::url($session['url'] ?? null, $id)
                     || !Checkout::matches($session + ['client_reference_id' => $ref], $ref, $order->get_currency(), $order->get_total())) {
-                    throw new \RuntimeException('The PaySum store currency must match the order currency.');
+                    throw new \RuntimeException('The Paysum store currency must match the order currency.');
                 }
                 if (Checkout::sessionId($previous)) {
                     $order->add_meta_data('_paysum_previous_session', $previous);
@@ -122,7 +122,7 @@ final class Gateway extends \WC_Payment_Gateway
                 return ['result' => 'success', 'redirect' => $session['url']];
             });
         } catch (\RuntimeException $e) {
-            wc_add_notice('PaySum could not open checkout. Check the payment status before trying again.', 'error');
+            wc_add_notice('Paysum could not open checkout. Check the payment status before trying again.', 'error');
             return ['result' => 'failure'];
         }
     }

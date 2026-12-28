@@ -1,11 +1,11 @@
 <?php
 /*
-Plugin Name: PaySum for WooCommerce
-Description: Accept payments through PaySum hosted checkout.
+Plugin Name: Paysum for WooCommerce
+Description: Accept payments through Paysum hosted checkout.
 Version: 0.2.0
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Author: PaySum
+Author: Paysum.io
 License: GPL-2.0-or-later
 */
 
@@ -41,7 +41,7 @@ add_action('woocommerce_blocks_payment_method_type_registration', static functio
 
         public function get_payment_method_data()
         {
-            return ['title' => $this->get_setting('title', 'Pay with PaySum')];
+            return ['title' => $this->get_setting('title', 'Pay with Paysum')];
         }
     });
 });
